@@ -1,0 +1,65 @@
+{
+  "name": "brawl-replay-studio",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Brawl Replay Studio desktop app with GitHub release self-updates and local replay tools",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "app.brawlreplay.studio",
+    "productName": "Brawl Replay Studio",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "src/**/*",
+      "engine/**/*",
+      "setup_local_engine_windows.bat",
+      "launch_windows.bat",
+      "apply-update.ps1",
+      "update-config.json",
+      "package.json",
+      "README_AR.md",
+      "GITHUB_SETUP_AR.md",
+      "THIRD_PARTY_NOTICES.md",
+      "LICENSE",
+      "LICENSE-THIRD-PARTY-ArachnoMLK.txt",
+      "GITHUB_REPLAYS_SETUP_AR.md",
+      "publish_github.bat"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "engines": {
+    "node": ">=22 <27"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kalafglk-droid/BrawlReplayStudio.git"
+  }
+}

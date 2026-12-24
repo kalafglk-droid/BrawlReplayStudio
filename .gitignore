@@ -1,0 +1,12 @@
+node_modules/
+release/
+.DS_Store
+*.log
+*.replay
+*.mp4
+BrawlhallaReplays/
+replays/
+samples/
+replay-samples/
+.env
+.env.*

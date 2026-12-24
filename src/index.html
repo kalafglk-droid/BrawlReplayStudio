@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brawl Replay Studio</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark">BR</div>
+        <div>
+          <div class="brand-name">BRAWL REPLAY STUDIO</div>
+          <div class="brand-subtitle">استوديو الريبلاي المحلي</div>
+        </div>
+      </div>
+      <div class="topbar-status">
+        <span class="status-dot"></span>
+        <span>محلي بالكامل</span>
+        <span class="version-tag" id="versionTag">v0.6.0</span>
+        <button class="button button-secondary button-small update-button" id="checkUpdates" type="button">تحديث التطبيق</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar panel">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">مكتبة المباريات</div>
+            <h2>ملفات Replay</h2>
+          </div>
+          <span class="count-pill" id="replayCount">0</span>
+        </div>
+        <div class="folder-strip">
+          <div class="folder-icon">▣</div>
+          <div class="folder-path" id="replayFolderPath" title="مجلد الريبلايات">%USERPROFILE%\BrawlhallaReplays</div>
+          <button class="icon-button" id="openReplayFolder" title="فتح المجلد">↗</button>
+        </div>
+        <div class="sidebar-actions">
+          <button class="button button-secondary button-small" id="changeReplayFolder">تغيير المجلد</button>
+          <button class="button button-quiet button-small" id="refreshLibrary">تحديث ↻</button>
+        </div>
+        <div class="library-label-row">
+          <span>الأحدث أولاً</span>
+          <span class="live-label"><i></i> مراقبة تلقائية</span>
+        </div>
+        <div class="replay-list" id="replayList">
+          <div class="empty-state compact-empty">
+            <div class="empty-glyph">◫</div>
+            <strong>لا توجد ملفات بعد</strong>
+            <span>ستظهر المباريات الجديدة هنا تلقائياً بعد انتهائها.</span>
+          </div>
+        </div>
+        <div class="sidebar-foot">
+          <div class="watch-indicator"><span class="pulse"></span> يراقب مجلد اللعبة</div>
+          <span id="lastScan">بانتظار الفحص</span>
+        </div>
+      </aside>
+
+      <section class="center-column">
+        <div class="workspace-heading">
+          <div>
+            <div class="eyebrow">استوديو التصدير</div>
+            <h1>قصّ اللقطة. اضبط الكاميرا. صدّر الفيديو.</h1>
+            <p>بدون مفتاح API أو رفع ملفات إلى أي خادم.</p>
+          </div>
+          <div class="format-chip"><b>MP4</b><span>H.264 · 1080p · 60 FPS</span></div>
+        </div>
+
+        <section class="preview-panel panel">
+          <div class="preview-head">
+            <div class="preview-title-wrap">
+              <span class="step-number">01</span>
+              <div><h2>مساحة المعاينة</h2><span id="previewSub">اختر Replay من المكتبة لقراءة بياناته محلياً</span></div>
+            </div>
+            <div class="preview-tools"><span class="offline-tag">OFFLINE</span><span class="preview-resolution">16:9</span></div>
+          </div>
+          <div class="stage-placeholder" id="stagePlaceholder">
+            <div class="stage-grid"></div>
+            <canvas class="simulation-canvas" id="simulationCanvas" hidden></canvas>
+            <div class="simulation-badge" id="simulationBadge" hidden>محاكاة بحثية تقريبية · Patch 11.00</div>
+            <div class="stage-content" id="stageContent">
+              <div class="stage-symbol">⌁</div>
+              <div class="stage-title">جاهز لملف المباراة</div>
+              <div class="stage-description">سيظهر عرض المباراة هنا بعد دمج محرك المحاكاة والرسم المحلي.</div>
+              <div class="stage-note">قارئ الملف المحلي يعمل، لكن لا يعيد بناء مواقع اللاعبين أو أنيميشن القتال بعد.</div>
+            </div>
+          </div>
+          <div class="playback-controls" id="playbackControls" hidden>
+            <button class="play-button" id="playPause" type="button">▶ تشغيل</button>
+            <input id="playhead" type="range" min="0" max="1" step="0.016" value="0" aria-label="موضع التشغيل" />
+            <b id="playheadTime">00:00.000</b>
+          </div>
+          <div class="match-info" id="matchInfo">
+            <div class="info-cell"><span>الإصدار</span><b id="matchPatch">—</b></div>
+            <div class="info-cell"><span>مدة المباراة</span><b id="matchDuration">—</b></div>
+            <div class="info-cell"><span>اللاعبون</span><b id="matchPlayers">—</b></div>
+            <div class="info-cell"><span>المرحلة</span><b id="matchMap">—</b></div>
+          </div>
+        </section>
+
+        <section class="timeline-panel panel">
+          <div class="timeline-head">
+            <div class="preview-title-wrap">
+              <span class="step-number">02</span>
+              <div><h2>نطاق التصدير</h2><span>اسحب المقبضين لتحديد بداية ونهاية الفيديو</span></div>
+            </div>
+            <div class="selection-duration">مدة المقطع <b id="clipDuration">—</b></div>
+          </div>
+          <div class="timeline-empty" id="timelineEmpty">افتح Replay مدعوماً لإظهار خط الزمن ومقبضي البداية والنهاية.</div>
+          <div class="timeline-editor disabled" id="timelineEditor">
+            <div class="timeline-ruler"><span id="rulerStart">00:00</span><span id="rulerQuarter">—</span><span id="rulerMiddle">—</span><span id="rulerThreeQuarter">—</span><span id="rulerEnd">—</span></div>
+            <div class="range-wrap" id="rangeWrap">
+              <div class="range-track"></div>
+              <div class="range-selected" id="rangeSelected"></div>
+              <input id="rangeStart" class="range-input range-start" type="range" min="0" max="1" step="0.016" value="0" disabled aria-label="بداية التصدير" />
+              <input id="rangeEnd" class="range-input range-end" type="range" min="0" max="1" step="0.016" value="1" disabled aria-label="نهاية التصدير" />
+              <div class="range-caption caption-start" id="startCaption">IN · 00:00</div>
+              <div class="range-caption caption-end" id="endCaption">OUT · 00:00</div>
+            </div>
+            <div class="trim-values">
+              <label class="time-input"><span>البداية</span><input id="startValue" type="text" value="00:00.000" readonly /></label>
+              <span class="trim-separator">←</span>
+              <label class="time-input"><span>النهاية</span><input id="endValue" type="text" value="00:00.000" readonly /></label>
+              <div class="trim-presets"><button id="setStartZero" class="text-button">ابدأ من الصفر</button><button id="setEndFull" class="text-button">حتى النهاية</button></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="bottom-status" id="bottomStatus"><span class="status-dot muted-dot"></span><span>لا حاجة للإنترنت. تتم قراءة ملفات Replay من جهازك.</span></div>
+      </section>
+
+      <aside class="settings-column">
+        <section class="panel settings-panel">
+          <div class="section-head settings-head">
+            <div><div class="eyebrow">تجهيز الفيديو</div><h2>إعدادات الإخراج</h2></div>
+            <span class="step-number">03</span>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">الكاميرا</label>
+            <div class="camera-options" id="cameraOptions">
+              <button class="camera-option active" data-camera="both"><span class="camera-glyph">◎</span><span><b>تتبع اللاعبين</b><small>يبقي اللاعبين داخل الإطار</small></span></button>
+              <button class="camera-option" data-camera="stage"><span class="camera-glyph">▣</span><span><b>المرحلة كاملة</b><small>لقطة واسعة ثابتة</small></span></button>
+              <button class="camera-option" data-camera="p1"><span class="camera-glyph">◉</span><span><b>اللاعب الأول</b><small>تركيز على اللاعب الأول</small></span></button>
+              <button class="camera-option" data-camera="p2"><span class="camera-glyph">◉</span><span><b>اللاعب الثاني</b><small>تركيز على اللاعب الثاني</small></span></button>
+              <button class="camera-option" data-camera="manual"><span class="camera-glyph">⌖</span><span><b>يدوي</b><small>تحكم بالتقريب ومركز الصورة</small></span></button>
+            </div>
+            <div class="camera-tuning" id="cameraTuning">
+              <div class="slider-label"><span>التقريب</span><b id="zoomValue">1.0×</b></div>
+              <input id="zoomSlider" type="range" min="1" max="2.5" step="0.1" value="1" />
+              <div class="slider-label"><span>مركز الصورة أفقيّاً</span><b id="panValue">0</b></div>
+              <input id="panSlider" type="range" min="-100" max="100" step="1" value="0" />
+              <div class="camera-hint" id="cameraHint">هذه كاميرا لمعاينة مواقع تقديرية عند توافق المحاكي، وليست كاميرا اللعبة الأصلية.</div>
+            </div>
+          </div>
+
+          <div class="setting-divider"></div>
+          <div class="setting-group">
+            <label class="setting-label">جودة الفيديو</label>
+            <div class="quality-options" id="qualityOptions">
+              <button class="quality-option" data-quality="18"><b>عالية</b><small>CRF 18</small></button>
+              <button class="quality-option active" data-quality="21"><b>متوازنة</b><small>CRF 21</small></button>
+              <button class="quality-option" data-quality="24"><b>حجم أصغر</b><small>CRF 24</small></button>
+            </div>
+          </div>
+
+          <div class="setting-divider"></div>
+          <div class="output-specs">
+            <div><span>الدقة</span><b>1920 × 1080</b></div>
+            <div><span>الإطارات</span><b>60 FPS</b></div>
+            <div><span>الترميز</span><b>H.264 · x264</b></div>
+            <div><span>الحاوية</span><b>MP4</b></div>
+          </div>
+
+          <div class="setting-divider"></div>
+          <div class="setting-group output-folder-group">
+            <label class="setting-label">مكان حفظ الفيديو</label>
+            <div class="output-path" id="exportFolderPath">Videos\Brawl Replay Studio</div>
+            <button class="button button-secondary button-small full-width" id="changeExportFolder">اختيار مجلد الحفظ</button>
+          </div>
+
+          <button class="button export-button" id="exportButton" disabled>
+            <span>تصدير MP4 1080p60</span><span class="button-arrow">↗</span>
+          </button>
+          <div class="export-blocker"><b>تصدير MP4 غير مفعّل في هذه النسخة</b><span>معاينة الحركة الحالية مبنية على محاكي بحثي تقريبي وليست إعادة تشغيل مطابقة للعبة. سنفعّل التصدير بعد إثبات محرك حركة ورسم موثوق؛ لن نصدر مشهداً تخمينياً على أنه المباراة.</span></div>
+        </section>
+
+        <section class="panel compatibility-panel">
+          <div class="compatibility-heading"><span class="compat-icon">↻</span><div><b>التوافق مع تحديثات اللعبة</b><small id="gameStatus">جارٍ فحص ملفات اللعبة…</small></div></div>
+          <div class="game-path" id="gameFolderPath">لم يتم العثور على مجلد اللعبة</div>
+          <button class="text-button" id="changeGameFolder">تحديد مجلد Brawlhalla</button>
+          <div class="compat-note" id="compatNote">يُكتشف تغيّر ملفات اللعبة تلقائياً. محاكي الحركة الاختباري محدود بـ Patch 11.00 وصيغة Replay 271 و1v1، ويرفض أي نسخة لا تطابق بصماته.</div>
+          <button class="button button-secondary button-small full-width" id="setupMovementEngine">تثبيت محرك الحركة التجريبي (مرة واحدة)</button>
+          <div class="asset-index-message" id="movementEngineStatus">محرك الحركة غير مثبت بعد. يتطلب Python 3.10+ واتصالاً لمرة واحدة لتنزيل مصدر البحث المفتوح.</div>
+          <div class="asset-index" id="assetIndex">
+            <div class="asset-index-head"><b>فهرس موارد الأنيميشن المحلية</b><span class="asset-status" id="assetStatus">بانتظار الفحص</span></div>
+            <div class="asset-metrics">
+              <div><b id="assetFiles">—</b><span>ملفات ANM</span></div>
+              <div><b id="assetAnimations">—</b><span>أنيميشن</span></div>
+              <div><b id="assetFrames">—</b><span>إطارات</span></div>
+            </div>
+            <div class="asset-index-message" id="assetMessage">سيُفحص مجلد anims محلياً. لا يتم نسخ ملفات اللعبة أو إرسالها.</div>
+            <div class="asset-samples" id="assetSamples"></div>
+            <div class="asset-fingerprint" id="assetFingerprint"></div>
+            <button class="text-button" id="rescanAssets">إعادة فهرسة الموارد</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <script src="./renderer.js"></script>
+</body>
+</html>
