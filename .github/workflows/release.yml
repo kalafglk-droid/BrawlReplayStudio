@@ -9,17 +9,23 @@ on:
         default: v0.6.1
         type: string
   push:
-    tags:
-      - 'v*.*.*'
+    branches:
+      - main
+    paths:
+      - 'package.json'
 
 permissions:
   contents: write
+
+concurrency:
+  group: brs-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: windows-latest
     env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,6 +37,15 @@ jobs:
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Determine release tag
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          if ([string]::IsNullOrWhiteSpace($env:RELEASE_TAG)) {
+            $env:RELEASE_TAG = "v$($package.version)"
+            "RELEASE_TAG=$($env:RELEASE_TAG)" | Add-Content -Path $env:GITHUB_ENV
+          }
 
       - name: Run tests
         run: npm test
