@@ -45,7 +45,7 @@ if errorlevel 1 goto :fail
 
 git diff --cached --quiet
 if errorlevel 1 (
-  git commit -m "Initial Brawl Replay Studio 0.6.0"
+  git commit -m "Initial Brawl Replay Studio 0.6.1"
   if errorlevel 1 goto :fail
 ) else (
   echo No new staged changes to commit.
@@ -54,9 +54,9 @@ if errorlevel 1 (
 git push -u origin main
 if errorlevel 1 goto :fail
 
-git tag -f v0.6.0
+git tag -f v0.6.1
 if errorlevel 1 goto :fail
-git push origin v0.6.0
+git push origin v0.6.1
 if errorlevel 1 goto :fail
 
 echo.
