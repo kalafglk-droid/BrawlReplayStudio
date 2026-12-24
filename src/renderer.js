@@ -581,6 +581,8 @@ $('checkUpdates').addEventListener('click', async () => {
       if (installed.status === 'installing') {
         button.textContent = 'جارٍ تطبيق التحديث…';
         showToast(installed.message || 'سيُعاد تشغيل التطبيق بعد التحديث.');
+      } else if (installed.status === 'installer-opened') {
+        showToast(installed.message || 'اتبع خطوات مثبت Windows لإكمال التحديث.');
       }
       return;
     }
