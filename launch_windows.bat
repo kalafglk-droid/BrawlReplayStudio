@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Brawl Replay Studio 0.6.0
+title Brawl Replay Studio 0.6.1
 
 where node >nul 2>nul
 if errorlevel 1 (
