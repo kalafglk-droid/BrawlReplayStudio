@@ -1,6 +1,6 @@
 {
   "name": "brawl-replay-studio",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Brawl Replay Studio desktop app with GitHub release self-updates and local replay tools",
   "main": "main.cjs",
@@ -53,7 +53,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "artifactName": "BrawlReplayStudio-Setup.${ext}"
   },
   "engines": {
     "node": ">=22 <27"
