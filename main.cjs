@@ -15,6 +15,7 @@ const { parseGitHubRepository, compareVersions, extractSha256, isTrustedGitHubRe
 const APP_VERSION = app.getVersion();
 const DEFAULT_UPDATE_CONFIG_PATH = path.join(__dirname, 'update-config.json');
 const UPDATE_ASSET_NAME = 'BrawlReplayStudio-update.zip';
+const UPDATE_INSTALLER_ASSET_NAME = 'BrawlReplayStudio-Setup.exe';
 const DEFAULT_REPLAYS = path.join(os.homedir(), 'BrawlhallaReplays');
 const DEFAULT_GAME_DIR = path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Steam', 'steamapps', 'common', 'Brawlhalla');
 const ENGINE_REPO_DIR = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'BrawlReplayStudio', 'engine', 'My-biggest-work-integration-11.00');
@@ -270,7 +271,7 @@ async function fetchLatestRelease() {
   if (release.draft || release.prerelease) throw new Error('آخر إصدار منشور تجريبي أو مسودة؛ انشر إصداراً مستقراً أولاً.');
   const latestVersion = String(release.tag_name || '').replace(/^v/i, '');
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(latestVersion)) throw new Error('وسم إصدار GitHub غير صالح. استخدم صيغة مثل v0.5.2.');
-  const assetName = config.assetName || UPDATE_ASSET_NAME;
+  const assetName = app.isPackaged ? UPDATE_INSTALLER_ASSET_NAME : (config.assetName || UPDATE_ASSET_NAME);
   const asset = (release.assets || []).find((item) => item.name === assetName);
   if (!asset || !asset.browser_download_url) throw new Error(`الإصدار ${latestVersion} لا يحتوي ملف التحديث ${assetName}.`);
   const newer = compareVersions(latestVersion, APP_VERSION) > 0;
@@ -349,6 +350,17 @@ async function downloadAndInstallUpdate() {
 
   const updateDir = path.join(app.getPath('userData'), 'updates');
   await fs.promises.mkdir(updateDir, { recursive: true });
+
+  if (app.isPackaged) {
+    const installerPath = path.join(updateDir, `BrawlReplayStudio-Setup-${release.latestVersion}.exe`);
+    await fs.promises.writeFile(installerPath, buffer);
+    const openError = await shell.openPath(installerPath);
+    if (openError) throw new Error(`تم تنزيل المثبت، لكن تعذر فتحه: ${openError}`);
+    const message = `تم تنزيل مثبت الإصدار ${release.latestVersion} وفتحه. أكمل خطوات التثبيت في نافذة Windows لإتمام التحديث.`;
+    send('app:update-status', { state: 'downloaded', message });
+    return { status: 'installer-opened', version: release.latestVersion, message };
+  }
+
   const archivePath = path.join(updateDir, `BrawlReplayStudio-${release.latestVersion}.zip`);
   await fs.promises.writeFile(archivePath, buffer);
   const updaterScript = path.join(__dirname, 'apply-update.ps1');
