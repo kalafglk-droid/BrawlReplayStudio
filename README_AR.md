@@ -105,7 +105,7 @@ npm install
 npm run dist:win
 ```
 
-يظهر المثبّت باسم `BrawlReplayStudio-Setup.exe` داخل مجلد `release`. يمكن أيضاً أن يبنيه GitHub Actions تلقائياً عند نشر إصدار جديد.
+يظهر المثبّت باسم `BrawlReplayStudio-Setup.exe` داخل مجلد `release`. في المستودع، يبني GitHub Actions المثبّت وينشر Release تلقائياً عند زيادة `version` في `package.json` ثم دفع التغيير إلى `main`.
 
 ## الخصوصية والتراخيص
 
