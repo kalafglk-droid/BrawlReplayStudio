@@ -22,6 +22,7 @@ on:
       - 'preload.cjs'
       - 'src/**'
       - 'engine/**'
+      - 'tests/**'
       - 'update-config.json'
       - 'apply-update.ps1'
       - '.github/workflows/release.yml'
