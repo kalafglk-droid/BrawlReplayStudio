@@ -1,6 +1,6 @@
 {
   "name": "brawl-replay-studio",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "description": "Brawl Replay Studio Windows desktop app with an NSIS installer, GitHub release self-updates, and local replay tools",
   "main": "main.cjs",
