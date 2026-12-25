@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('brs', {
   refreshLibrary: () => ipcRenderer.invoke('library:refresh'),
   scanAssets: () => ipcRenderer.invoke('assets:scan'),
   openReplay: (filePath) => ipcRenderer.invoke('replay:open', filePath),
+  diagnoseReplay: (filePath) => ipcRenderer.invoke('replay:diagnose', filePath),
   simulateReplay: (filePath) => ipcRenderer.invoke('replay:simulate', filePath),
   setupMovementEngine: () => ipcRenderer.invoke('engine:setup'),
   openFolder: (folderPath) => ipcRenderer.invoke('shell:open-folder', folderPath),
