@@ -389,7 +389,7 @@ async function downloadAndInstallUpdate() {
     New-Item -ItemType Directory -Force -Path $root | Out-Null
     $log = Join-Path $root 'packaged-update.log'
     $stage = Join-Path $env:TEMP ('BRS-patch-' + [guid]::NewGuid().ToString('N'))
-    $backup = "$TargetAsar.rollback"
+    $backup = "${TargetAsar}.rollback"
     function Write-Log([string]$m) { Add-Content -LiteralPath $log -Value "$(Get-Date -Format o) $m" }
     try {
       Write-Log "Waiting for application process $WaitPid."
