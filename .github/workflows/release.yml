@@ -4,10 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Release tag to publish (for example v0.6.1)
+        description: Release tag to publish (for example v0.6.3)
         required: true
-        default: v0.6.1
+        default: v0.6.3
         type: string
+      build_installer:
+        description: Rebuild the full Windows installer (normally not needed for code updates)
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - main
@@ -33,6 +38,7 @@ jobs:
     runs-on: windows-latest
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || '' }}
+    BUILD_INSTALLER: ${{ github.event_name == 'workflow_dispatch' && inputs.build_installer || false }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -75,10 +81,15 @@ jobs:
           if ($package.name -ne 'brawl-replay-studio') { throw 'Unexpected package name.' }
           if ($package.version -ne $expectedVersion) { throw "package.json version $($package.version) does not match release tag $expectedVersion." }
 
+      - name: Build unpacked Windows app
+        run: npx electron-builder --win dir --x64 --publish never
+
       - name: Build Windows installer
+        if: env.BUILD_INSTALLER == 'true'
         run: npm run dist:win
 
       - name: Verify installer output
+        if: env.BUILD_INSTALLER == 'true'
         shell: pwsh
         run: |
           $installer = 'release/BrawlReplayStudio-Setup.exe'
@@ -90,10 +101,9 @@ jobs:
         run: |
           $asar = 'release/win-unpacked/resources/app.asar'
           if (!(Test-Path -LiteralPath $asar -PathType Leaf)) { throw "Packaged app.asar was not created: $asar" }
-          Compress-Archive -LiteralPath 'release/BrawlReplayStudio-Setup.exe' -DestinationPath 'BrawlReplayStudio-Installer.zip' -CompressionLevel Optimal -Force
           Compress-Archive -LiteralPath @($asar, 'build-info.json') -DestinationPath 'BrawlReplayStudio-update.zip' -CompressionLevel Optimal -Force
-          $updateHash = (Get-FileHash -LiteralPath 'BrawlReplayStudio-update.zip' -Algorithm SHA256).Hash.ToLower()
           $package = Get-Content package.json -Raw | ConvertFrom-Json
+          $updateHash = (Get-FileHash -LiteralPath 'BrawlReplayStudio-update.zip' -Algorithm SHA256).Hash.ToLower()
           @{
             name = $package.name
             version = $package.version
@@ -102,13 +112,33 @@ jobs:
             sha256 = $updateHash
           } | ConvertTo-Json | Set-Content -Encoding utf8 'BrawlReplayStudio-update.json'
           $checksumLines = @()
-          foreach ($file in @('BrawlReplayStudio-Installer.zip', 'BrawlReplayStudio-update.zip', 'release/BrawlReplayStudio-Setup.exe')) {
-            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
-            $checksumLines += "$hash  $(Split-Path -Leaf $file)"
+          $checksumLines += "$updateHash  BrawlReplayStudio-update.zip"
+          if ($env:BUILD_INSTALLER -eq 'true') {
+            Compress-Archive -LiteralPath 'release/BrawlReplayStudio-Setup.exe' -DestinationPath 'BrawlReplayStudio-Installer.zip' -CompressionLevel Optimal -Force
+            foreach ($file in @('BrawlReplayStudio-Installer.zip', 'release/BrawlReplayStudio-Setup.exe')) {
+              $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
+              $checksumLines += "$hash  $(Split-Path -Leaf $file)"
+            }
           }
           $checksumLines | Set-Content -Encoding ascii 'SHA256SUMS.txt'
 
-      - name: Publish GitHub Release
+      - name: Publish in-place update
+        if: env.BUILD_INSTALLER != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: main
+          name: Brawl Replay Studio ${{ env.RELEASE_TAG }}
+          generate_release_notes: true
+          update_existing: true
+          overwrite_files: true
+          files: |
+            BrawlReplayStudio-update.zip
+            BrawlReplayStudio-update.json
+            SHA256SUMS.txt
+
+      - name: Publish installer and in-place update
+        if: env.BUILD_INSTALLER == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
