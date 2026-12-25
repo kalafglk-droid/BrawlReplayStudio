@@ -19,6 +19,7 @@ on:
       - 'engine/**'
       - 'update-config.json'
       - 'apply-update.ps1'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write
