@@ -410,7 +410,7 @@ async function downloadAndInstallUpdate() {
       if (Test-Path -LiteralPath $TargetAsar -PathType Leaf) { Copy-Item -LiteralPath $TargetAsar -Destination $backup -Force }
       try {
         Copy-Item -LiteralPath $candidate -Destination $TargetAsar -Force
-        if ((Get-Item -LiteralPath $TargetAsar).Length -lt 1MB) { throw 'Installed app.asar failed size validation.' }
+        if ((Get-Item -LiteralPath $TargetAsar).Length -ne (Get-Item -LiteralPath $candidate).Length) { throw 'Installed app.asar size does not match the verified update payload.' }
       } catch {
         if (Test-Path -LiteralPath $backup -PathType Leaf) { Copy-Item -LiteralPath $backup -Destination $TargetAsar -Force }
         throw
