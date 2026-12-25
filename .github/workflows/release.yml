@@ -69,9 +69,10 @@ jobs:
           if (!(Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Windows installer was not created: $installer" }
           if ((Get-Item -LiteralPath $installer).Length -lt 1MB) { throw 'The installer output is unexpectedly small.' }
 
-      - name: Create project archive and checksums
+      - name: Create installer ZIP, project archive, and checksums
         shell: pwsh
         run: |
+          Compress-Archive -LiteralPath 'release/BrawlReplayStudio-Setup.exe' -DestinationPath 'BrawlReplayStudio-Installer.zip' -CompressionLevel Optimal -Force
           $files = @(
             'main.cjs', 'preload.cjs', 'src', 'engine', 'tests',
             'launch_windows.bat', 'build_windows.bat', 'publish_github.bat', 'setup_local_engine_windows.bat',
@@ -84,7 +85,7 @@ jobs:
           }
           Compress-Archive -Path $files -DestinationPath 'BrawlReplayStudio-update.zip' -CompressionLevel Optimal -Force
           $checksumLines = @()
-          foreach ($file in @('BrawlReplayStudio-update.zip', 'release/BrawlReplayStudio-Setup.exe')) {
+          foreach ($file in @('BrawlReplayStudio-Installer.zip', 'BrawlReplayStudio-update.zip', 'release/BrawlReplayStudio-Setup.exe')) {
             $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
             $checksumLines += "$hash  $(Split-Path -Leaf $file)"
           }
@@ -99,5 +100,6 @@ jobs:
           generate_release_notes: true
           files: |
             release/BrawlReplayStudio-Setup.exe
+            BrawlReplayStudio-Installer.zip
             BrawlReplayStudio-update.zip
             SHA256SUMS.txt
