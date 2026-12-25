@@ -13,6 +13,12 @@ on:
       - main
     paths:
       - 'package.json'
+      - 'main.cjs'
+      - 'preload.cjs'
+      - 'src/**'
+      - 'engine/**'
+      - 'update-config.json'
+      - 'apply-update.ps1'
 
 permissions:
   contents: write
@@ -47,6 +53,12 @@ jobs:
             "RELEASE_TAG=$($env:RELEASE_TAG)" | Add-Content -Path $env:GITHUB_ENV
           }
 
+      - name: Generate build metadata
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          @{ name = $package.name; version = $package.version; build = [int]$env:GITHUB_RUN_NUMBER } | ConvertTo-Json | Set-Content -Encoding utf8 build-info.json
+
       - name: Run tests
         run: npm test
 
@@ -69,21 +81,22 @@ jobs:
           if (!(Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Windows installer was not created: $installer" }
           if ((Get-Item -LiteralPath $installer).Length -lt 1MB) { throw 'The installer output is unexpectedly small.' }
 
-      - name: Create installer ZIP, project archive, and checksums
+      - name: Create installer and in-place update packages
         shell: pwsh
         run: |
+          $asar = 'release/win-unpacked/resources/app.asar'
+          if (!(Test-Path -LiteralPath $asar -PathType Leaf)) { throw "Packaged app.asar was not created: $asar" }
           Compress-Archive -LiteralPath 'release/BrawlReplayStudio-Setup.exe' -DestinationPath 'BrawlReplayStudio-Installer.zip' -CompressionLevel Optimal -Force
-          $files = @(
-            'main.cjs', 'preload.cjs', 'src', 'engine', 'tests',
-            'launch_windows.bat', 'build_windows.bat', 'publish_github.bat', 'setup_local_engine_windows.bat',
-            'apply-update.ps1', 'update-config.json', 'package.json',
-            'README_AR.md', 'GITHUB_SETUP_AR.md', 'GITHUB_REPLAYS_SETUP_AR.md', 'THIRD_PARTY_NOTICES.md',
-            'LICENSE', 'LICENSE-THIRD-PARTY-ArachnoMLK.txt'
-          )
-          foreach ($file in $files) {
-            if (!(Test-Path -LiteralPath $file)) { throw "Required release file is missing: $file" }
-          }
-          Compress-Archive -Path $files -DestinationPath 'BrawlReplayStudio-update.zip' -CompressionLevel Optimal -Force
+          Compress-Archive -LiteralPath @($asar, 'build-info.json') -DestinationPath 'BrawlReplayStudio-update.zip' -CompressionLevel Optimal -Force
+          $updateHash = (Get-FileHash -LiteralPath 'BrawlReplayStudio-update.zip' -Algorithm SHA256).Hash.ToLower()
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          @{
+            name = $package.name
+            version = $package.version
+            build = [int]$env:GITHUB_RUN_NUMBER
+            assetName = 'BrawlReplayStudio-update.zip'
+            sha256 = $updateHash
+          } | ConvertTo-Json | Set-Content -Encoding utf8 'BrawlReplayStudio-update.json'
           $checksumLines = @()
           foreach ($file in @('BrawlReplayStudio-Installer.zip', 'BrawlReplayStudio-update.zip', 'release/BrawlReplayStudio-Setup.exe')) {
             $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
@@ -98,8 +111,11 @@ jobs:
           target_commitish: main
           name: Brawl Replay Studio ${{ env.RELEASE_TAG }}
           generate_release_notes: true
+          update_existing: true
+          overwrite_files: true
           files: |
             release/BrawlReplayStudio-Setup.exe
             BrawlReplayStudio-Installer.zip
             BrawlReplayStudio-update.zip
+            BrawlReplayStudio-update.json
             SHA256SUMS.txt
