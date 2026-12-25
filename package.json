@@ -36,7 +36,8 @@
       "LICENSE",
       "LICENSE-THIRD-PARTY-ArachnoMLK.txt",
       "GITHUB_REPLAYS_SETUP_AR.md",
-      "publish_github.bat"
+      "publish_github.bat",
+      "build-info.json"
     ],
     "win": {
       "target": [
