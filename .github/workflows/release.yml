@@ -38,7 +38,7 @@ jobs:
     runs-on: windows-latest
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || '' }}
-    BUILD_INSTALLER: ${{ github.event_name == 'workflow_dispatch' && inputs.build_installer || false }}
+      BUILD_INSTALLER: ${{ github.event_name == 'workflow_dispatch' && inputs.build_installer || false }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
