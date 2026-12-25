@@ -93,6 +93,38 @@ function decodeReplayBytes(raw) {
   return decoded;
 }
 
+function diagnoseReplay(rawInput) {
+  const raw = Buffer.isBuffer(rawInput) ? rawInput : Buffer.from(rawInput);
+  if (raw.length < 8) throw new ReplayFormatError('The selected file is too small to be a Brawlhalla replay.');
+  if (raw.length > 16 * 1024 * 1024) throw new ReplayFormatError('Replay is larger than the 16 MB safety limit.');
+  let decoded;
+  try {
+    decoded = decodeReplayBytes(raw);
+  } catch (error) {
+    return {
+      status: 'decompression-failed',
+      rawBytes: raw.length,
+      rawSha256: require('node:crypto').createHash('sha256').update(raw).digest('hex'),
+      compressedPrefixHex: raw.subarray(0, 16).toString('hex'),
+      error: error.message
+    };
+  }
+  const version = decoded.length >= 4 ? decoded.readUInt32BE(0) : null;
+  const firstBlockType = decoded.length >= 5 ? (decoded[4] >> 4) & 0x0f : null;
+  return {
+    status: PATCHES.has(version) ? 'known-format' : 'unknown-format',
+    rawBytes: raw.length,
+    decodedBytes: decoded.length,
+    rawSha256: require('node:crypto').createHash('sha256').update(raw).digest('hex'),
+    version,
+    knownPatch: PATCHES.get(version) || null,
+    firstBlockType,
+    decodedPrefixHex: decoded.subarray(0, 64).toString('hex'),
+    decodedPrefixBase64: decoded.subarray(0, 64).toString('base64'),
+    note: 'Local structural diagnostics only. No player names or replay events are parsed.'
+  };
+}
+
 function parseReplay(rawInput) {
   const raw = Buffer.isBuffer(rawInput) ? rawInput : Buffer.from(rawInput);
   if (raw.length < 8) throw new ReplayFormatError('The selected file is too small to be a Brawlhalla replay.');
@@ -249,4 +281,4 @@ function parseReplay(rawInput) {
   return replay;
 }
 
-module.exports = { parseReplay, ReplayFormatError, PATCHES };
+module.exports = { parseReplay, diagnoseReplay, ReplayFormatError, PATCHES };
