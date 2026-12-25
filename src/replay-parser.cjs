@@ -111,7 +111,7 @@ function diagnoseReplay(rawInput) {
   }
   const version = decoded.length >= 4 ? decoded.readUInt32BE(0) : null;
   const firstBlockType = decoded.length >= 5 ? (decoded[4] >> 4) & 0x0f : null;
-  return {
+  const report = {
     status: PATCHES.has(version) ? 'known-format' : 'unknown-format',
     rawBytes: raw.length,
     decodedBytes: decoded.length,
@@ -123,9 +123,35 @@ function diagnoseReplay(rawInput) {
     decodedPrefixBase64: decoded.subarray(0, 64).toString('base64'),
     note: 'Local structural diagnostics only. No player names or replay events are parsed.'
   };
+
+  // Probe the existing layout against format 273 without enabling it as a
+  // supported format. The result is diagnostic evidence, not compatibility
+  // approval and not a promise of playback or export.
+  if (version === 273) {
+    try {
+      const candidate = parseReplay(raw, { allowUnverifiedVersion: true });
+      report.compatibilityProbe = {
+        status: 'legacy-layout-compatible',
+        playerCount: candidate.player_count,
+        playlist: candidate.playlist || null,
+        levelId: candidate.level_id,
+        inputCount: candidate.input_count,
+        durationMs: candidate.duration_ms,
+        note: 'The 261–271 parser layout completed on this file. Format 273 remains unverified and unsupported.'
+      };
+    } catch (error) {
+      report.compatibilityProbe = {
+        status: 'legacy-layout-mismatch',
+        errorCode: error.code || null,
+        error: error.message,
+        note: 'The 261–271 parser layout did not complete on this format 273 file.'
+      };
+    }
+  }
+  return report;
 }
 
-function parseReplay(rawInput) {
+function parseReplay(rawInput, options = {}) {
   const raw = Buffer.isBuffer(rawInput) ? rawInput : Buffer.from(rawInput);
   if (raw.length < 8) throw new ReplayFormatError('The selected file is too small to be a Brawlhalla replay.');
   if (raw.length > 16 * 1024 * 1024) throw new ReplayFormatError('Replay is larger than the 16 MB safety limit.');
@@ -133,7 +159,8 @@ function parseReplay(rawInput) {
   const reader = new BitReader(decodeReplayBytes(raw));
   const version = reader.u32();
   const patch = PATCHES.get(version);
-  if (!patch) {
+  const allowUnverifiedVersion = options?.allowUnverifiedVersion === true && version === 273;
+  if (!patch && !allowUnverifiedVersion) {
     throw new ReplayFormatError(
       `Replay format ${version} is not supported by this local adapter. Supported formats: 261–271 (10.02–11.00).`,
       'UNSUPPORTED_REPLAY_VERSION'
