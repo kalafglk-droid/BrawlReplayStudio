@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
-const { parseReplay } = require('../src/replay-parser.cjs');
+const { parseReplay, diagnoseReplay } = require('../src/replay-parser.cjs');
 
 class BitWriter {
   constructor() { this.bits = []; }
@@ -49,9 +49,9 @@ function buildSyntheticReplay() {
   return encodeDecoded(w.bytes());
 }
 
-function buildUnsupportedReplay() {
+function buildUnsupportedReplay(version = 272) {
   const w = new BitWriter();
-  w.write(272, 32);
+  w.write(version, 32);
   return encodeDecoded(w.bytes());
 }
 
@@ -67,4 +67,15 @@ test('parses a supported local replay and derives the clip duration', () => {
 
 test('reports unsupported replay versions clearly', () => {
   assert.throws(() => parseReplay(buildUnsupportedReplay()), (error) => error.code === 'UNSUPPORTED_REPLAY_VERSION');
+});
+
+test('diagnoses a format 273 replay without pretending it can parse it', () => {
+  const report = diagnoseReplay(buildUnsupportedReplay(273));
+  assert.equal(report.status, 'unknown-format');
+  assert.equal(report.version, 273);
+  assert.equal(report.knownPatch, null);
+  assert.equal(report.rawBytes > 0, true);
+  assert.equal(report.decodedBytes > 0, true);
+  assert.equal(report.decodedPrefixHex.startsWith('00000111'), true);
+  assert.match(report.rawSha256, /^[a-f0-9]{64}$/);
 });
