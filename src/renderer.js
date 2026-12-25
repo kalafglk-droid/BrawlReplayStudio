@@ -353,6 +353,7 @@ function setEmptyMatch() {
 }
 
 async function selectReplay(file) {
+  $('diagnoseReplayButton')?.remove();
   // Never leave a previous match visible while a new file is being inspected.
   stopPlayback();
   state.simulation = null;
@@ -420,6 +421,36 @@ async function selectReplay(file) {
     setEmptyMatch();
     updateStatus('تعذرت قراءة هذا الملف بصيغة المحوّل المحلي الحالي.', 'muted');
     showToast(error.message || 'تعذرت قراءة Replay.', 'error');
+    const diagnoseButton = document.createElement('button');
+    diagnoseButton.id = 'diagnoseReplayButton';
+    diagnoseButton.type = 'button';
+    diagnoseButton.className = 'button button-secondary';
+    diagnoseButton.textContent = 'إنشاء تقرير تشخيص محلي';
+    diagnoseButton.addEventListener('click', async () => {
+      diagnoseButton.disabled = true;
+      diagnoseButton.textContent = 'جارٍ فحص الملف محلياً…';
+      try {
+        const result = await window.brs.diagnoseReplay(file.path);
+        const report = [
+          'Brawl Replay Studio local diagnostic',
+          'File: ' + result.fileName,
+          'App version: ' + $('versionTag').textContent,
+          result.report
+        ].join('\\n');
+        try {
+          await navigator.clipboard.writeText(report);
+          showToast('تم نسخ تقرير التشخيص. أرسله هنا كنص.', 'good');
+        } catch {
+          window.prompt('انسخ تقرير التشخيص التالي وأرسله هنا:', report);
+        }
+      } catch (diagnosticError) {
+        showToast('فشل الفحص المحلي: ' + diagnosticError.message, 'error');
+      } finally {
+        diagnoseButton.disabled = false;
+        diagnoseButton.textContent = 'إنشاء تقرير تشخيص محلي';
+      }
+    });
+    $('stageContent').append(diagnoseButton);
   }
 }
 
