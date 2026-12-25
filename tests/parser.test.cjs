@@ -25,9 +25,9 @@ function encodeDecoded(decoded) {
   return zlib.deflateSync(encoded);
 }
 
-function buildSyntheticReplay() {
+function buildSyntheticReplay(version = 271) {
   const w = new BitWriter();
-  w.write(271, 32);
+  w.write(version, 32);
   // Header object.
   w.write(3, 4); w.write(12345, 32); w.write(0, 32); w.write(1, 1);
   // Game data object: empty player list, level id 1, valid checksum.
@@ -69,11 +69,22 @@ test('reports unsupported replay versions clearly', () => {
   assert.throws(() => parseReplay(buildUnsupportedReplay()), (error) => error.code === 'UNSUPPORTED_REPLAY_VERSION');
 });
 
-test('diagnoses a format 273 replay without pretending it can parse it', () => {
+test('probes format 273 using the old layout without enabling support', () => {
+  const report = diagnoseReplay(buildSyntheticReplay(273));
+  assert.equal(report.status, 'unknown-format');
+  assert.equal(report.version, 273);
+  assert.equal(report.knownPatch, null);
+  assert.equal(report.compatibilityProbe.status, 'legacy-layout-compatible');
+  assert.equal(report.compatibilityProbe.durationMs, 42000);
+  assert.equal(report.compatibilityProbe.inputCount, 2);
+});
+
+test('reports when a format 273 file cannot be parsed with the old layout', () => {
   const report = diagnoseReplay(buildUnsupportedReplay(273));
   assert.equal(report.status, 'unknown-format');
   assert.equal(report.version, 273);
   assert.equal(report.knownPatch, null);
+  assert.equal(report.compatibilityProbe.status, 'legacy-layout-mismatch');
   assert.equal(report.rawBytes > 0, true);
   assert.equal(report.decodedBytes > 0, true);
   assert.equal(report.decodedPrefixHex.startsWith('00000111'), true);
