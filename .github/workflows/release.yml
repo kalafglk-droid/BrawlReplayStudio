@@ -59,6 +59,9 @@ jobs:
           $package = Get-Content package.json -Raw | ConvertFrom-Json
           @{ name = $package.name; version = $package.version; build = [int]$env:GITHUB_RUN_NUMBER } | ConvertTo-Json | Set-Content -Encoding utf8 build-info.json
 
+      - name: Check JavaScript syntax
+        run: node --check main.cjs
+
       - name: Run tests
         run: npm test
 
