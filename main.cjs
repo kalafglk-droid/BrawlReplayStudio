@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
-const { parseReplay } = require('./src/replay-parser.cjs');
+const { parseReplay, diagnoseReplay } = require('./src/replay-parser.cjs');
 const { scanGameAssets } = require('./src/game-assets.cjs');
 const { parseGitHubRepository, compareVersions, extractSha256, isTrustedGitHubReleaseUrl } = require('./src/update-utils.cjs');
 
@@ -486,6 +486,26 @@ ipcMain.handle('replay:open', async (_event, replayPath) => {
       inputEvents: replay.input_count,
       formatStatus: 'metadata-and-inputs-only'
     }
+  };
+});
+
+ipcMain.handle('replay:diagnose', async (_event, replayPath) => {
+  if (typeof replayPath !== 'string' || !isReplayFile(replayPath)) {
+    throw new Error('اختر ملفاً بامتداد .replay.');
+  }
+  const resolved = path.resolve(replayPath);
+  const root = path.resolve(settings.replaysDir);
+  const relative = path.relative(root, resolved);
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new Error('الملف ليس داخل مجلد الريبلايات المحدد.');
+  }
+  await waitForStableFile(resolved);
+  const stat = fs.statSync(resolved);
+  if (stat.size > 16 * 1024 * 1024) throw new Error('حجم الملف أكبر من حد الأمان (16 MB).');
+  const report = diagnoseReplay(fs.readFileSync(resolved));
+  return {
+    fileName: path.basename(resolved),
+    report: JSON.stringify(report, null, 2)
   };
 });
 
