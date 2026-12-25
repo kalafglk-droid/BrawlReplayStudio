@@ -13,6 +13,12 @@ const { scanGameAssets } = require('./src/game-assets.cjs');
 const { parseGitHubRepository, compareVersions, extractSha256, isTrustedGitHubReleaseUrl } = require('./src/update-utils.cjs');
 
 const APP_VERSION = app.getVersion();
+const APP_BUILD = (() => {
+  try {
+    const info = JSON.parse(fs.readFileSync(path.join(__dirname, 'build-info.json'), 'utf8'));
+    return Number.isSafeInteger(info.build) && info.build >= 0 ? info.build : 0;
+  } catch { return 0; }
+})();
 const DEFAULT_UPDATE_CONFIG_PATH = path.join(__dirname, 'update-config.json');
 const UPDATE_ASSET_NAME = 'BrawlReplayStudio-update.zip';
 const UPDATE_INSTALLER_ASSET_NAME = 'BrawlReplayStudio-Setup.exe';
@@ -271,13 +277,30 @@ async function fetchLatestRelease() {
   if (release.draft || release.prerelease) throw new Error('آخر إصدار منشور تجريبي أو مسودة؛ انشر إصداراً مستقراً أولاً.');
   const latestVersion = String(release.tag_name || '').replace(/^v/i, '');
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(latestVersion)) throw new Error('وسم إصدار GitHub غير صالح. استخدم صيغة مثل v0.5.2.');
-  const assetName = app.isPackaged ? UPDATE_INSTALLER_ASSET_NAME : (config.assetName || UPDATE_ASSET_NAME);
+  const assetName = UPDATE_ASSET_NAME;
   const asset = (release.assets || []).find((item) => item.name === assetName);
+  const manifestAsset = (release.assets || []).find((item) => item.name === 'BrawlReplayStudio-update.json');
+  let updateManifest = null;
+  if (manifestAsset?.browser_download_url) {
+    try {
+      const manifestUrl = new URL(manifestAsset.browser_download_url);
+      if (manifestUrl.hostname === 'github.com' && manifestUrl.protocol === 'https:') {
+        const manifestResponse = await fetch(manifestAsset.browser_download_url, {
+          headers: { 'User-Agent': 'Brawl-Replay-Studio-Updater' },
+          signal: AbortSignal.timeout(15000)
+        });
+        if (manifestResponse.ok) updateManifest = await manifestResponse.json();
+      }
+    } catch { updateManifest = null; }
+  }
   if (!asset || !asset.browser_download_url) throw new Error(`الإصدار ${latestVersion} لا يحتوي ملف التحديث ${assetName}.`);
-  const newer = compareVersions(latestVersion, APP_VERSION) > 0;
+  const remoteBuild = Number.isSafeInteger(updateManifest?.build) ? updateManifest.build : 0;
+  const newer = remoteBuild > APP_BUILD || compareVersions(latestVersion, APP_VERSION) > 0;
   return {
     status: newer ? 'available' : 'up-to-date',
     currentVersion: APP_VERSION,
+    currentBuild: APP_BUILD,
+    latestBuild: remoteBuild,
     latestVersion,
     releaseName: release.name || `v${latestVersion}`,
     notes: String(release.body || '').slice(0, 3000),
@@ -304,7 +327,7 @@ async function downloadAndInstallUpdate() {
   const response = await fetch(release.asset.url, {
     headers: { 'User-Agent': 'Brawl-Replay-Studio-Updater', 'Accept': 'application/octet-stream' },
     redirect: 'follow',
-    signal: AbortSignal.timeout(120000)
+    signal: AbortSignal.timeout(600000)
   });
   if (!response.ok) throw new Error(`فشل تنزيل التحديث (HTTP ${response.status}).`);
   const totalBytes = Number(response.headers.get('content-length')) || Number(release.asset.size) || 0;
@@ -342,7 +365,7 @@ async function downloadAndInstallUpdate() {
       headers: { 'User-Agent': 'Brawl-Replay-Studio-Updater' },
       signal: AbortSignal.timeout(20000)
     });
-    if (checksumResponse.ok) expectedSha = extractSha256(await checksumResponse.text(), config.assetName);
+    if (checksumResponse.ok) expectedSha = extractSha256(await checksumResponse.text(), UPDATE_ASSET_NAME);
   }
   if (!expectedSha) throw new Error('ملف الإصدار لا يحتوي SHA-256 موثوقاً. لن يتم تثبيت تحديث غير قابل للتحقق.');
   const actualSha = crypto.createHash('sha256').update(buffer).digest('hex');
@@ -352,13 +375,74 @@ async function downloadAndInstallUpdate() {
   await fs.promises.mkdir(updateDir, { recursive: true });
 
   if (app.isPackaged) {
-    const installerPath = path.join(updateDir, `BrawlReplayStudio-Setup-${release.latestVersion}.exe`);
-    await fs.promises.writeFile(installerPath, buffer);
-    const openError = await shell.openPath(installerPath);
-    if (openError) throw new Error(`تم تنزيل المثبت، لكن تعذر فتحه: ${openError}`);
-    const message = `تم تنزيل مثبت الإصدار ${release.latestVersion} وفتحه. أكمل خطوات التثبيت في نافذة Windows لإتمام التحديث.`;
-    send('app:update-status', { state: 'downloaded', message });
-    return { status: 'installer-opened', version: release.latestVersion, message };
+    const archivePath = path.join(updateDir, \`BrawlReplayStudio-update-\${release.latestVersion}-\${Date.now()}.zip\`);
+    await fs.promises.writeFile(archivePath, buffer);
+    const updaterPath = path.join(updateDir, 'apply-packaged-update.ps1');
+    const updaterSource = String.raw\`param(
+      [Parameter(Mandatory=$true)][string]$ArchivePath,
+      [Parameter(Mandatory=$true)][string]$TargetAsar,
+      [Parameter(Mandatory=$true)][int]$WaitPid,
+      [Parameter(Mandatory=$true)][string]$ExecutablePath
+    )
+    $ErrorActionPreference = 'Stop'
+    $root = Join-Path $env:LOCALAPPDATA 'BrawlReplayStudio\\updates'
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    $log = Join-Path $root 'packaged-update.log'
+    $stage = Join-Path $env:TEMP ('BRS-patch-' + [guid]::NewGuid().ToString('N'))
+    $backup = "$TargetAsar.rollback"
+    function Write-Log([string]$m) { Add-Content -LiteralPath $log -Value "$(Get-Date -Format o) $m" }
+    try {
+      Write-Log "Waiting for application process $WaitPid."
+      for ($i=0; $i -lt 120; $i++) {
+        if (-not (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 500
+      }
+      if (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue) { throw 'Application did not close in time.' }
+      if (!(Test-Path -LiteralPath $ArchivePath -PathType Leaf)) { throw 'Update archive is missing.' }
+      New-Item -ItemType Directory -Force -Path $stage | Out-Null
+      Expand-Archive -LiteralPath $ArchivePath -DestinationPath $stage -Force
+      $candidate = Join-Path $stage 'app.asar'
+      if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { throw 'Update archive has no app.asar payload.' }
+      $manifestPath = Join-Path $stage 'build-info.json'
+      if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Update build metadata is missing.' }
+      $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+      if ($manifest.name -ne 'brawl-replay-studio' -or [int]$manifest.build -lt 1) { throw 'Update build metadata is invalid.' }
+      if (Test-Path -LiteralPath $TargetAsar -PathType Leaf) { Copy-Item -LiteralPath $TargetAsar -Destination $backup -Force }
+      try {
+        Copy-Item -LiteralPath $candidate -Destination $TargetAsar -Force
+        if ((Get-Item -LiteralPath $TargetAsar).Length -lt 1MB) { throw 'Installed app.asar failed size validation.' }
+      } catch {
+        if (Test-Path -LiteralPath $backup -PathType Leaf) { Copy-Item -LiteralPath $backup -Destination $TargetAsar -Force }
+        throw
+      }
+      Write-Log "Installed build $($manifest.build)."
+      Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue
+      Remove-Item -LiteralPath $ArchivePath -Force -ErrorAction SilentlyContinue
+      Start-Process -FilePath $ExecutablePath
+      Write-Log 'Application restarted.'
+    } catch {
+      Write-Log "UPDATE FAILED: $($_.Exception.Message)"
+      if (Test-Path -LiteralPath $backup -PathType Leaf) {
+        try { Copy-Item -LiteralPath $backup -Destination $TargetAsar -Force; Write-Log 'Rollback restored.' } catch { Write-Log "ROLLBACK FAILED: $($_.Exception.Message)" }
+      }
+      if (Test-Path -LiteralPath $ExecutablePath) { Start-Process -FilePath $ExecutablePath }
+    } finally {
+      Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }\`;
+    await fs.promises.writeFile(updaterPath, updaterSource, 'utf8');
+    const child = spawn('powershell.exe', [
+      '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', updaterPath,
+      '-ArchivePath', archivePath,
+      '-TargetAsar', path.join(process.resourcesPath, 'app.asar'),
+      '-WaitPid', String(process.pid),
+      '-ExecutablePath', app.getPath('exe')
+    ], { detached: true, stdio: 'ignore', windowsHide: true });
+    child.once('error', (error) => send('app:update-status', { state: 'error', message: \`تعذر بدء مساعد التحديث: \${error.message}\` }));
+    child.unref();
+    const message = \`تم التحقق من تحديث البناء \${release.latestBuild || release.latestVersion}. سيُغلق التطبيق ويستبدل ملفه الداخلي ثم يعيد التشغيل.\`;
+    send('app:update-status', { state: 'installing', message });
+    setTimeout(() => app.quit(), 500);
+    return { status: 'installing', version: release.latestVersion, build: release.latestBuild || null, message };
   }
 
   const archivePath = path.join(updateDir, `BrawlReplayStudio-${release.latestVersion}.zip`);
