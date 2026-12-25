@@ -375,10 +375,10 @@ async function downloadAndInstallUpdate() {
   await fs.promises.mkdir(updateDir, { recursive: true });
 
   if (app.isPackaged) {
-    const archivePath = path.join(updateDir, \`BrawlReplayStudio-update-\${release.latestVersion}-\${Date.now()}.zip\`);
+    const archivePath = path.join(updateDir, `BrawlReplayStudio-update-${release.latestVersion}-${Date.now()}.zip`);
     await fs.promises.writeFile(archivePath, buffer);
     const updaterPath = path.join(updateDir, 'apply-packaged-update.ps1');
-    const updaterSource = String.raw\`param(
+    const updaterSource = String.raw`param(
       [Parameter(Mandatory=$true)][string]$ArchivePath,
       [Parameter(Mandatory=$true)][string]$TargetAsar,
       [Parameter(Mandatory=$true)][int]$WaitPid,
@@ -428,7 +428,7 @@ async function downloadAndInstallUpdate() {
       if (Test-Path -LiteralPath $ExecutablePath) { Start-Process -FilePath $ExecutablePath }
     } finally {
       Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
-    }\`;
+    }`;
     await fs.promises.writeFile(updaterPath, updaterSource, 'utf8');
     const child = spawn('powershell.exe', [
       '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', updaterPath,
@@ -437,9 +437,9 @@ async function downloadAndInstallUpdate() {
       '-WaitPid', String(process.pid),
       '-ExecutablePath', app.getPath('exe')
     ], { detached: true, stdio: 'ignore', windowsHide: true });
-    child.once('error', (error) => send('app:update-status', { state: 'error', message: \`تعذر بدء مساعد التحديث: \${error.message}\` }));
+    child.once('error', (error) => send('app:update-status', { state: 'error', message: `تعذر بدء مساعد التحديث: ${error.message}` }));
     child.unref();
-    const message = \`تم التحقق من تحديث البناء \${release.latestBuild || release.latestVersion}. سيُغلق التطبيق ويستبدل ملفه الداخلي ثم يعيد التشغيل.\`;
+    const message = `تم التحقق من تحديث البناء ${release.latestBuild || release.latestVersion}. سيُغلق التطبيق ويستبدل ملفه الداخلي ثم يعيد التشغيل.`;
     send('app:update-status', { state: 'installing', message });
     setTimeout(() => app.quit(), 500);
     return { status: 'installing', version: release.latestVersion, build: release.latestBuild || null, message };
